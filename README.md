@@ -1,6 +1,8 @@
 # LLM Serving Playground
 
-> **[▶ Launch the interactive demo](https://liyingliu.github.io/llm-serving-playground/)** · [How it works](#scheduling-model-and-assumptions) · [Run locally](#quick-start)
+<p align="center"><a href="https://liyingliu.github.io/llm-serving-playground/"><img src="assets/dashboard-preview.svg" alt="Stylized preview of the LLM Serving Playground dashboard, showing event-derived metrics, a request timeline, and policy comparison" width="100%"></a></p>
+
+<p align="center"><strong><a href="https://liyingliu.github.io/llm-serving-playground/">▶ Launch the interactive demo</a></strong> · <a href="#scheduling-model-and-assumptions">How it works</a> · <a href="#quick-start">Run locally</a></p>
 
 An interactive, GPU-free simulator for LLM request scheduling. Explore how batching changes queueing, time to first token, throughput, and memory admission — with a deterministic event trace running entirely in your browser.
 

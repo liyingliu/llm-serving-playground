@@ -19,6 +19,7 @@
 - [x] Browser smoke check of seeded generation and synchronized policy comparison.
 - [x] Add a GitHub Pages build-and-deploy workflow locally; publishing still requires pushing this workflow and selecting GitHub Actions in repository Pages settings.
 - [x] Put the live demo link and a short recruiter-oriented quick tour at the top of the README.
+- [x] Add a clearly labeled, stylized SVG dashboard preview above the Live Demo link.
 
 ### Next
 - [ ] Refine the timeline visualization from user review.

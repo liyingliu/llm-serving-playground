@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="860" viewBox="0 0 1440 860" role="img" aria-labelledby="title desc">
+  <title id="title">LLM Serving Playground dashboard preview</title>
+  <desc id="desc">A stylized preview of the GPU-free scheduling simulator, with request controls, event-derived metrics, a request timeline, and a static versus continuous batching comparison.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#142536"/><stop offset=".52" stop-color="#0d1722"/><stop offset="1" stop-color="#0b131d"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#172635"/><stop offset="1" stop-color="#111d29"/></linearGradient>
+    <linearGradient id="bar" x1="0" x2="1"><stop stop-color="#4da7ff"/><stop offset="1" stop-color="#52d6c7"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1440" height="860" rx="20" fill="url(#background)"/>
+  <rect x="32" y="28" width="1376" height="804" rx="18" fill="#0c1420" stroke="#293b4b"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#e9eff7">
+    <rect x="56" y="48" width="38" height="38" rx="11" fill="#10252d" stroke="#52d6c7"/>
+    <text x="75" y="76" text-anchor="middle" font-size="27" fill="#52d6c7">∿</text>
+    <text x="106" y="65" font-size="13" letter-spacing=".4">LLM Serving</text><text x="106" y="81" font-size="13" font-weight="700">Playground</text>
+    <circle cx="282" cy="67" r="4" fill="#52d6c7"/><text x="295" y="71" font-size="9" letter-spacing="1.1" fill="#a2b5c6">SIMULATION MODE　·　GPU-FREE　·　DETERMINISTIC</text>
+    <text x="1352" y="71" text-anchor="end" font-size="10" fill="#bdcad6">GitHub ↗</text>
+    <path d="M56 105H1384" stroke="#263847"/>
+    <rect x="56" y="128" width="49" height="22" rx="5" fill="#10252d" stroke="#28685f"/><text x="80" y="143" text-anchor="middle" font-family="monospace" font-size="10" fill="#52d6c7">V0.1</text>
+    <text x="116" y="143" font-family="monospace" font-size="9" letter-spacing="1.5" fill="#91a6ba">SCHEDULING LAB</text>
+    <text x="56" y="200" font-size="40" font-weight="700" letter-spacing="-1.6">See the work behind every token.</text>
+    <text x="56" y="229" font-size="13" fill="#a6b5c5">Explore how request scheduling shapes latency, throughput, and memory pressure.</text>
+    <rect x="995" y="164" width="389" height="76" rx="11" fill="#13252e" stroke="#214742"/>
+    <circle cx="1022" cy="190" r="8" fill="#173c3a" stroke="#52d6c7"/><circle cx="1022" cy="190" r="3" fill="#52d6c7"/>
+    <text x="1043" y="189" font-size="12" font-weight="700">No model. No GPU. No guesswork.</text>
+    <text x="1043" y="210" font-size="10" fill="#9bb0bd">Metrics come from the event trace. Time is measured in</text><text x="1043" y="225" font-size="10" fill="#9bb0bd">simulation ticks, never hardware benchmark units.</text>
+
+    <!-- Configuration panel -->
+    <rect x="56" y="272" width="284" height="410" rx="12" fill="url(#card)" stroke="#2a3d4e"/>
+    <text x="78" y="301" font-family="monospace" font-size="9" letter-spacing="1.2" fill="#7f97aa">01 / EXPERIMENT</text>
+    <text x="78" y="325" font-size="16" font-weight="700">Run configuration</text>
+    <text x="78" y="355" font-size="10" fill="#a9bac9">Workload preset</text>
+    <rect x="78" y="366" width="240" height="38" rx="6" fill="#0f1a26" stroke="#2b4051"/><text x="91" y="390" font-size="10">Mixed output lengths</text><text x="300" y="390" font-size="12" fill="#8ba0b2">⌄</text>
+    <text x="78" y="430" font-size="10" fill="#a9bac9">Scheduling policy</text>
+    <rect x="78" y="441" width="240" height="38" rx="6" fill="#0f1a26" stroke="#2b4051"/><text x="91" y="465" font-size="10">Continuous batching</text><text x="300" y="465" font-size="12" fill="#8ba0b2">⌄</text>
+    <text x="78" y="505" font-size="10" fill="#a9bac9">Active slots</text><text x="204" y="505" font-size="10" fill="#a9bac9">Token budget / tick</text>
+    <rect x="78" y="516" width="108" height="37" rx="6" fill="#0f1a26" stroke="#2b4051"/><rect x="198" y="516" width="120" height="37" rx="6" fill="#0f1a26" stroke="#2b4051"/>
+    <text x="91" y="540" font-size="11">3</text><text x="211" y="540" font-size="11">3</text>
+    <text x="78" y="579" font-size="10" fill="#a9bac9">KV reservation capacity</text><text x="318" y="579" text-anchor="end" font-family="monospace" font-size="9" fill="#52d6c7">96 tokens</text>
+    <rect x="78" y="592" width="240" height="4" rx="2" fill="#294458"/><rect x="78" y="592" width="83" height="4" rx="2" fill="#52d6c7"/>
+    <rect x="78" y="615" width="240" height="46" rx="6" fill="#1b2a34"/><text x="91" y="635" font-size="9" fill="#f5b84b">ⓘ</text><text x="107" y="634" font-size="9" fill="#a8b5c1">Full prompt + output reservation.</text><text x="107" y="649" font-size="9" fill="#a8b5c1">Physical KV blocks are not modeled yet.</text>
+
+    <!-- Metric cards -->
+    <g>
+      <rect x="356" y="272" width="247" height="92" rx="10" fill="url(#card)" stroke="#2a3d4e"/><text x="374" y="296" font-family="monospace" font-size="9" letter-spacing="1" fill="#8299ac">MEAN TTFT</text><text x="374" y="330" font-size="23" font-weight="700">3.8 ticks</text><text x="374" y="349" font-size="9" fill="#8699aa">Arrival → first output token</text>
+      <rect x="615" y="272" width="247" height="92" rx="10" fill="url(#card)" stroke="#2a3d4e"/><text x="633" y="296" font-family="monospace" font-size="9" letter-spacing="1" fill="#8299ac">OUTPUT RATE</text><text x="633" y="330" font-size="23" font-weight="700">2.69</text><text x="633" y="349" font-size="9" fill="#8699aa">Output tokens / makespan tick</text>
+      <rect x="874" y="272" width="247" height="92" rx="10" fill="url(#card)" stroke="#2a3d4e"/><text x="892" y="296" font-family="monospace" font-size="9" letter-spacing="1" fill="#8299ac">ACTIVE SLOTS</text><text x="892" y="330" font-size="23" font-weight="700">3 / 3</text><text x="892" y="349" font-size="9" fill="#8699aa">3 waiting at cursor</text>
+      <rect x="1133" y="272" width="251" height="92" rx="10" fill="url(#card)" stroke="#2a3d4e"/><text x="1151" y="296" font-family="monospace" font-size="9" letter-spacing="1" fill="#8299ac">KV RESERVED</text><text x="1151" y="330" font-size="23" font-weight="700">20 / 96</text><text x="1151" y="349" font-size="9" fill="#8699aa">Token capacity · full reservation</text>
+    </g>
+
+    <!-- Scheduler timeline -->
+    <rect x="356" y="382" width="1028" height="300" rx="12" fill="url(#card)" stroke="#2a3d4e"/>
+    <text x="378" y="408" font-family="monospace" font-size="9" letter-spacing="1.1" fill="#7f97aa">02 / REQUEST TRACE</text><text x="378" y="432" font-size="16" font-weight="700">Scheduler timeline</text>
+    <g font-size="9" fill="#9eafbd"><circle cx="1120" cy="408" r="4" fill="#596978"/><text x="1129" y="411">Waiting</text><circle cx="1195" cy="408" r="4" fill="#b89bff"/><text x="1204" y="411">Prefill</text><circle cx="1261" cy="408" r="4" fill="#4da7ff"/><text x="1270" y="411">Decode</text><circle cx="1331" cy="408" r="4" fill="#7bd6a8"/><text x="1340" y="411">Done</text></g>
+    <text x="379" y="463" font-family="monospace" font-size="8" fill="#72889a">REQUEST</text><text x="1330" y="463" font-family="monospace" font-size="8" fill="#72889a">STATE</text>
+    <path d="M466 468H1310" stroke="#2a3b49"/>
+    <g stroke="#253746" stroke-dasharray="2 5"><path d="M466 469V632"/><path d="M596 469V632"/><path d="M726 469V632"/><path d="M856 469V632"/><path d="M986 469V632"/><path d="M1116 469V632"/><path d="M1246 469V632"/></g>
+    <g font-family="monospace" font-size="8" fill="#72889a"><text x="466" y="461">0</text><text x="596" y="461">2</text><text x="726" y="461">4</text><text x="856" y="461">6</text><text x="986" y="461">8</text><text x="1116" y="461">10</text><text x="1246" y="461">12</text></g>
+    <g font-family="monospace" font-size="9">
+      <text x="379" y="493" fill="#c1d0dc">REQ-01</text><text x="379" y="519" fill="#c1d0dc">REQ-02</text><text x="379" y="545" fill="#c1d0dc">REQ-03</text><text x="379" y="571" fill="#c1d0dc">REQ-04</text><text x="379" y="597" fill="#c1d0dc">REQ-05</text><text x="379" y="623" fill="#c1d0dc">REQ-06</text>
+      <rect x="466" y="484" width="260" height="8" rx="3" fill="#4da7ff"/><rect x="723" y="483" width="4" height="10" rx="2" fill="#7bd6a8"/>
+      <rect x="466" y="510" width="650" height="8" rx="3" fill="#4da7ff"/><rect x="1113" y="509" width="4" height="10" rx="2" fill="#7bd6a8"/>
+      <rect x="466" y="536" width="390" height="8" rx="3" fill="#4da7ff"/><rect x="853" y="535" width="4" height="10" rx="2" fill="#7bd6a8"/>
+      <rect x="466" y="562" width="130" height="8" rx="3" fill="#596978" opacity=".8"/><rect x="466" y="588" width="130" height="8" rx="3" fill="#596978" opacity=".8"/><rect x="466" y="614" width="130" height="8" rx="3" fill="#596978" opacity=".8"/>
+      <text x="1330" y="493" fill="#aebac5">ADMITTED</text><text x="1330" y="519" fill="#aebac5">ADMITTED</text><text x="1330" y="545" fill="#aebac5">ADMITTED</text><text x="1330" y="571" fill="#aebac5">WAITING</text><text x="1330" y="597" fill="#aebac5">WAITING</text><text x="1330" y="623" fill="#aebac5">WAITING</text>
+    </g>
+    <rect x="378" y="642" width="32" height="24" rx="5" fill="#173c3a" stroke="#28655e"/><text x="394" y="658" text-anchor="middle" font-size="10" fill="#52d6c7">▶</text>
+    <rect x="418" y="642" width="32" height="24" rx="5" fill="#172634" stroke="#314759"/><text x="434" y="658" text-anchor="middle" font-size="10" fill="#c5d3df">›</text>
+    <rect x="464" y="651" width="560" height="3" rx="2" fill="#294458"/><rect x="464" y="651" width="10" height="3" rx="2" fill="#ffcc6b"/>
+    <text x="1040" y="658" font-family="monospace" font-size="9" fill="#c9d8e4">0 / 13 ticks</text>
+
+    <!-- Policy comparison -->
+    <rect x="56" y="700" width="1328" height="104" rx="12" fill="url(#card)" stroke="#2a3d4e"/>
+    <text x="78" y="728" font-family="monospace" font-size="9" letter-spacing="1.1" fill="#7f97aa">04 / POLICY COMPARISON</text><text x="78" y="753" font-size="15" font-weight="700">Same workload. Different admission rule.</text>
+    <rect x="780" y="719" width="270" height="64" rx="8" fill="#0f1b27" stroke="#2a3c4c"/><text x="800" y="741" font-size="11">Static batches</text><text x="1028" y="743" text-anchor="end" font-size="19" font-weight="700" fill="#52d6c7">17 ticks</text><rect x="800" y="757" width="228" height="5" rx="3" fill="#263745"/><rect x="800" y="757" width="228" height="5" rx="3" fill="url(#bar)"/>
+    <rect x="1064" y="719" width="296" height="64" rx="8" fill="#0f1b27" stroke="#2a3c4c"/><text x="1084" y="741" font-size="11">Continuous batches</text><text x="1338" y="743" text-anchor="end" font-size="19" font-weight="700" fill="#52d6c7">13 ticks</text><rect x="1084" y="757" width="234" height="5" rx="3" fill="#263745"/><rect x="1084" y="757" width="180" height="5" rx="3" fill="url(#bar)"/>
+    <text x="78" y="781" font-size="9" fill="#8398a9">SIMULATED OUTPUT · VIRTUAL TICKS · NOT A HARDWARE BENCHMARK</text>
+  </g>
+  <text x="1375" y="832" text-anchor="end" font-family="monospace" font-size="8" letter-spacing="1" fill="#70879a">STYLIZED PRODUCT PREVIEW · DEFAULT SCENARIO</text>
+</svg>
