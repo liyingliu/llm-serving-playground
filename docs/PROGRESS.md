@@ -17,6 +17,7 @@
 - [x] Local browser smoke check of workload switching, timeline stepping, and policy comparison.
 - [x] Seeded workload generator, configurable arrival spacing/seed, and editable request fields.
 - [x] Browser smoke check of seeded generation and synchronized policy comparison.
+- [x] Add a GitHub Pages build-and-deploy workflow locally; publishing still requires pushing this workflow and selecting GitHub Actions in repository Pages settings.
 
 ### Next
 - [ ] Refine the timeline visualization from user review.
