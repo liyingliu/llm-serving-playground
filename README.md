@@ -1,8 +1,20 @@
 # LLM Serving Playground
 
-An interactive, GPU-free simulator for request scheduling in LLM inference. Explore how static and continuous batching affect queueing, time to first token, throughput, and conservative KV-capacity admission — with a deterministic event trace that runs entirely in your browser.
+> **[▶ Launch the interactive demo](https://liyingliu.github.io/llm-serving-playground/)** · [How it works](#scheduling-model-and-assumptions) · [Run locally](#quick-start)
+
+An interactive, GPU-free simulator for LLM request scheduling. Explore how batching changes queueing, time to first token, throughput, and memory admission — with a deterministic event trace running entirely in your browser.
+
+**Built for systems learning:** edit request arrivals and token lengths, generate reproducible workloads, step through scheduler decisions, and compare static with continuous batching on the same inputs.
 
 > **Simulation only:** no model is executed and no hardware performance is measured. Virtual time is expressed in simulation ticks, not milliseconds.
+
+### Try it in 30 seconds
+
+1. Open the [live playground](https://liyingliu.github.io/llm-serving-playground/) and choose a workload preset.
+2. Change the active slots, token budget, or KV reservation capacity.
+3. Step or play the timeline, then compare both policies below it.
+
+The default mixed-length example completes in **17 simulated ticks** with static batches and **13 ticks** with continuous batching. These are outputs of the documented toy model, not hardware benchmark results.
 
 ## Quick start
 
@@ -18,7 +30,7 @@ npm test
 npm run build
 ```
 
-## What V0.1 models
+## What you can explore
 
 - FCFS request arrivals and admission under a maximum active-request count.
 - Static cohorts and continuous slot filling at tick boundaries.
