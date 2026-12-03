@@ -22,6 +22,7 @@ export function simulate(input: RequestSpec[], config: SimulationConfig): Simula
   const arrivedIds = new Set<string>();
   let next = 0;
   let time = 0;
+  let roundRobinOffset = 0;
   let reservedTokens = 0;
   const terminal = () => [...requests.values()].every((r) => r.state === 'completed' || r.state === 'rejected');
   const finish = (request: RequestResult, at: number, rejected?: string) => {
@@ -96,11 +97,16 @@ export function simulate(input: RequestSpec[], config: SimulationConfig): Simula
     }
 
     let budget = config.tokenBudgetPerTick;
-    for (const request of [...active]) {
+    const serviceOrder = [...active];
+    if (config.tokenOrder === 'round_robin' && serviceOrder.length > 1) {
+      const offset = roundRobinOffset % serviceOrder.length;
+      serviceOrder.push(...serviceOrder.splice(0, offset));
+    }
+    for (const request of serviceOrder) {
       if (budget <= 0) break;
       const id = request.request.id;
       if (request.state === 'prefill') {
-        let work = Math.min(budget, request.request.promptTokens - request.promptProcessed);
+        let work = Math.min(budget, request.request.promptTokens - request.promptProcessed, config.prefillChunkSize ?? Number.MAX_SAFE_INTEGER);
         if (allocator) {
           const room = allocator.availableTokenCapacity(id, request.promptProcessed + request.emittedTokens, mode);
           work = Math.min(work, room);
@@ -109,7 +115,7 @@ export function simulate(input: RequestSpec[], config: SimulationConfig): Simula
         request.promptProcessed += work;
         budget -= work;
         if (allocator && work > 0) allocator.setTokenCount(id, request.promptProcessed + request.emittedTokens, time + 1);
-        if (work > 0) emit(time + 1, 'prefill_progress', id, { processed: request.promptProcessed, total: request.request.promptTokens });
+        if (work > 0) emit(time + 1, 'prefill_progress', id, { processed: request.promptProcessed, total: request.request.promptTokens, chunkTokens: work });
         if (request.promptProcessed < request.request.promptTokens && allocator && budget >= 0 && allocator.availableTokenCapacity(id, request.promptProcessed, mode) === 0) {
           emit(time + 1, 'cache_oom', id, { processed: request.promptProcessed, total: request.request.promptTokens });
           finish(request, time + 1, 'KV block pool exhausted during prefill.');
@@ -135,6 +141,7 @@ export function simulate(input: RequestSpec[], config: SimulationConfig): Simula
       if (request.emittedTokens === request.request.outputTokens) finish(request, time + 1);
     }
     for (const request of pendingBlockReleases.splice(0)) allocator!.releaseRequest(request.request.id, time + 1);
+    if (config.tokenOrder === 'round_robin' && active.length > 0) roundRobinOffset = (roundRobinOffset + 1) % active.length;
     time += 1;
   }
 

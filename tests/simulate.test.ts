@@ -43,6 +43,27 @@ describe('deterministic scheduling core', () => {
     expect(simulate(decodeOnly, { ...base, policy: 'continuous' }).makespan).toBe(13);
   });
 
+  it('limits each prefill chunk so decode work can share the tick budget', () => {
+    const requests = [{ id: 'a-long-prompt', arrivalTime: 0, promptTokens: 8, outputTokens: 1 }, { id: 'b-decode', arrivalTime: 0, promptTokens: 0, outputTokens: 1 }];
+    const chunked = simulate(requests, { ...base, policy: 'continuous', maxActiveRequests: 2, tokenBudgetPerTick: 4, prefillChunkSize: 2 });
+    const unchunked = simulate(requests, { ...base, policy: 'continuous', maxActiveRequests: 2, tokenBudgetPerTick: 4 });
+    expect(chunked.events.find((event) => event.requestId === 'b-decode' && event.type === 'token_emitted')?.time).toBe(1);
+    expect(unchunked.events.find((event) => event.requestId === 'b-decode' && event.type === 'token_emitted')?.time).toBeGreaterThan(1);
+    expect(chunked.events.filter((event) => event.requestId === 'a-long-prompt' && event.type === 'prefill_progress').every((event) => Number(event.details?.chunkTokens) <= 2)).toBe(true);
+  });
+
+  it('rotates token service order and exposes trace-derived TTFT fairness metrics', () => {
+    const requests = [{ id: 'a-prompt-heavy', arrivalTime: 0, promptTokens: 4, outputTokens: 1 }, { id: 'b-decode-heavy', arrivalTime: 0, promptTokens: 0, outputTokens: 4 }];
+    const config = { ...base, policy: 'continuous' as const, maxActiveRequests: 2, tokenBudgetPerTick: 1, prefillChunkSize: 1 };
+    const fcfs = simulate(requests, config);
+    const rotating = simulate(requests, { ...config, tokenOrder: 'round_robin' });
+    const fcfsDecode = fcfs.requests.find((request) => request.request.id === 'b-decode-heavy')!;
+    const rotatingDecode = rotating.requests.find((request) => request.request.id === 'b-decode-heavy')!;
+    expect(rotatingDecode.firstTokenAt).toBeLessThan(fcfsDecode.firstTokenAt!);
+    expect(summarize(rotating).ttftJainFairness).toBeGreaterThan(0);
+    expect(summarize(rotating).ttftSpread).not.toBeNull();
+  });
+
   it('respects arrivals and starts prompt processing before decoding', () => {
     const result = simulate([{ id: 'late', arrivalTime: 3, promptTokens: 2, outputTokens: 2 }], { ...base, policy: 'continuous' });
     expect(result.events.find((e) => e.type === 'admitted')?.time).toBe(3);
@@ -97,6 +118,8 @@ describe('deterministic scheduling core', () => {
     const config = { ...base, policy: 'continuous' as const };
     expect(simulate(decodeOnly, config)).toEqual(simulate(decodeOnly, config));
     expect(() => simulate(decodeOnly, { ...config, tokenBudgetPerTick: 0 })).toThrow(/positive integer/);
+    expect(() => simulate(decodeOnly, { ...config, prefillChunkSize: 0 })).toThrow(/prefillChunkSize/);
+    expect(() => simulate(decodeOnly, { ...config, tokenOrder: 'invalid' as SimulationConfig['tokenOrder'] })).toThrow(/tokenOrder/);
   });
 
   it('preserves arrival, slot, and per-tick budget invariants across generated workloads', () => {

@@ -1,5 +1,6 @@
 export type SchedulingPolicy = 'static' | 'continuous';
 export type CacheMode = 'reservation' | 'paged' | 'contiguous';
+export type TokenOrder = 'fcfs' | 'round_robin';
 export type RequestState = 'waiting' | 'prefill' | 'decode' | 'completed' | 'rejected';
 export type EventType = 'arrived' | 'admitted' | 'prefill_progress' | 'token_emitted' | 'completed' | 'rejected' | 'deferred' | 'block_allocated' | 'block_occupancy' | 'block_released' | 'cache_oom';
 
@@ -17,6 +18,8 @@ export interface SimulationConfig {
   kvCapacityTokens: number;
   cacheMode?: CacheMode;
   kvBlockSize?: number;
+  prefillChunkSize?: number;
+  tokenOrder?: TokenOrder;
   maxTicks?: number;
 }
 
@@ -78,4 +81,6 @@ export interface SimulationMetrics {
   peakKvTokenUtilization: number | null;
   peakInternalFragmentationTokens: number | null;
   cacheAllocationFailures: number;
+  ttftJainFairness: number | null;
+  ttftSpread: number | null;
 }

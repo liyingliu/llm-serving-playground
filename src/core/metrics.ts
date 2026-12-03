@@ -6,6 +6,9 @@ const mean = (values: number[]): number | null => values.length ? values.reduce(
 export function summarize(result: SimulationResult): SimulationMetrics {
   const completed = result.requests.filter((r) => r.state === 'completed');
   const ttfts = completed.flatMap((r) => r.firstTokenAt === undefined ? [] : [r.firstTokenAt - r.request.arrivalTime]);
+  const observedTtfts = result.requests.flatMap((r) => r.firstTokenAt === undefined ? [] : [r.firstTokenAt - r.request.arrivalTime]);
+  const inverseTtft = observedTtfts.map((ttft) => 1 / (ttft + 1));
+  const inverseSum = inverseTtft.reduce((sum, value) => sum + value, 0);
   const latencies = completed.flatMap((r) => r.completedAt === undefined ? [] : [r.completedAt - r.request.arrivalTime]);
   const tpot = completed.flatMap((r) => {
     if (r.emittedTokens < 2 || r.firstTokenAt === undefined || r.completedAt === undefined) return [];
@@ -25,6 +28,8 @@ export function summarize(result: SimulationResult): SimulationMetrics {
     peakKvTokenUtilization: result.cache?.usableCapacityTokens ? result.cache.peakTokenOccupancy / result.cache.usableCapacityTokens : null,
     peakInternalFragmentationTokens: result.cache?.peakInternalFragmentationTokens ?? null,
     cacheAllocationFailures: result.cache?.allocationFailures ?? 0,
+    ttftJainFairness: inverseTtft.length ? inverseSum ** 2 / (inverseTtft.length * inverseTtft.reduce((sum, value) => sum + value ** 2, 0)) : null,
+    ttftSpread: observedTtfts.length ? Math.max(...observedTtfts) - Math.min(...observedTtfts) : null,
   };
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { summarize } from '../core/metrics';
 import { simulate } from '../core/simulate';
-import type { CacheMode, RequestSpec, SchedulingPolicy, SimulationConfig, SimulationResult } from '../core/types';
+import type { CacheMode, RequestSpec, SchedulingPolicy, SimulationConfig, SimulationResult, TokenOrder } from '../core/types';
 import { generateWorkload } from '../workload/generate';
 import type { WorkloadOptions } from '../workload/generate';
 
@@ -21,8 +21,16 @@ const presets: Preset[] = [
     { id: 'REQ-03', arrivalTime: 1, promptTokens: 14, outputTokens: 8 }, { id: 'REQ-04', arrivalTime: 2, promptTokens: 12, outputTokens: 8 },
   ] },
 ];
-const initialConfig: SimulationConfig = { policy: 'continuous', maxActiveRequests: 3, tokenBudgetPerTick: 3, kvCapacityTokens: 96, cacheMode: 'paged', kvBlockSize: 8 };
+const initialConfig: SimulationConfig = { policy: 'continuous', maxActiveRequests: 3, tokenBudgetPerTick: 3, kvCapacityTokens: 96, cacheMode: 'paged', kvBlockSize: 8, prefillChunkSize: 4, tokenOrder: 'fcfs' };
 const fmt = (value: number | null, digits = 1) => value === null ? '—' : value.toFixed(digits);
+
+function downloadJson(filename: string, value: unknown) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
 
 function stateAt(result: SimulationResult, request: RequestSpec, cursor: number): string {
   const events = result.events.filter((event) => event.requestId === request.id && event.time <= cursor);
@@ -60,6 +68,24 @@ function CacheComparison({ requests, config }: { requests: RequestSpec[]; config
   return <section className="panel comparison-panel"><div className="panel-head"><div><span className="section-kicker">05 / CACHE STRATEGY EXPERIMENT</span><h2>Incremental blocks vs full contiguous reservation</h2></div><span className="compare-badge">SAME WORKLOAD &amp; POOL</span></div><div className="compare-grid">{rows.map(({ cacheMode, metrics, cache }) => <article className="cache-compare-card" key={cacheMode}><div className="compare-title"><strong>{cacheMode === 'paged' ? 'Paged allocation' : 'Contiguous reservation'}</strong><span>{metrics.completedRequests}/{requests.length} done</span></div><div className="compare-stats"><span>Makespan <b>{metrics.makespan} ticks</b></span><span>Peak blocks <b>{cache.peakAllocatedBlocks}/{cache.totalBlocks}</b></span><span>Peak tail waste <b>{cache.peakInternalFragmentationTokens} tokens</b></span></div></article>)}</div><p className="compare-caption">The contiguous model reserves each request’s maximum sequence as adjacent blocks at admission. The paged model grows block tables as tokens materialize. Results are simulated and event-derived.</p></section>;
 }
 
+function FairnessComparison({ requests, config }: { requests: RequestSpec[]; config: SimulationConfig }) {
+  const rows = (['fcfs', 'round_robin'] as TokenOrder[]).map((tokenOrder) => {
+    const metrics = summarize(simulate(requests, { ...config, tokenOrder }));
+    return { tokenOrder, metrics };
+  });
+  return <section className="panel comparison-panel"><div className="panel-head"><div><span className="section-kicker">06 / FAIRNESS EXPERIMENT</span><h2>FCFS token order vs rotating service</h2></div><span className="compare-badge">SAME WORKLOAD &amp; LIMITS</span></div><div className="compare-grid">{rows.map(({ tokenOrder, metrics }) => <article className="cache-compare-card" key={tokenOrder}><div className="compare-title"><strong>{tokenOrder === 'fcfs' ? 'FCFS order' : 'Round-robin order'}</strong><span>{fmt(metrics.meanTtft)} tick mean TTFT</span></div><div className="compare-stats"><span>TTFT Jain index <b>{fmt(metrics.ttftJainFairness, 3)}</b></span><span>TTFT spread <b>{fmt(metrics.ttftSpread)} ticks</b></span><span>Output rate <b>{fmt(metrics.outputTokensPerTick, 2)} tok/tick</b></span></div></article>)}</div><p className="compare-caption">Round-robin rotates the first active request at each tick boundary; FCFS keeps stable request order. TTFT Jain index is computed from inverse per-request TTFT, `1 / (TTFT + 1)`, for requests that emitted a token. Higher values mean first-token delays are more balanced.</p></section>;
+}
+
+function BudgetSweep({ requests, config }: { requests: RequestSpec[]; config: SimulationConfig }) {
+  const rows = Array.from({ length: 8 }, (_, index) => {
+    const tokenBudgetPerTick = index + 1;
+    const result = simulate(requests, { ...config, tokenBudgetPerTick });
+    return { tokenBudgetPerTick, metrics: summarize(result) };
+  });
+  const maxMakespan = Math.max(...rows.map((row) => row.metrics.makespan), 1);
+  return <section className="panel comparison-panel"><div className="panel-head"><div><span className="section-kicker">07 / PARAMETER SWEEP</span><h2>What changes with the token budget?</h2></div><span className="compare-badge">1–8 TOKENS / TICK</span></div><div className="sweep-grid">{rows.map(({ tokenBudgetPerTick, metrics }) => <article className="sweep-cell" key={tokenBudgetPerTick}><div><b>{tokenBudgetPerTick}</b><span>tok/tick</span></div><i><em style={{ width: `${Math.max(2, metrics.makespan / maxMakespan * 100)}%` }} /></i><small>{metrics.makespan} ticks · {fmt(metrics.outputTokensPerTick, 2)} output tok/tick</small></article>)}</div><p className="compare-caption">Each point re-runs the same explicit workload and all other current settings through the deterministic simulation core.</p></section>;
+}
+
 export function Playground() {
   const [presetIndex, setPresetIndex] = useState(0);
   const [requests, setRequests] = useState(presets[0].requests);
@@ -85,7 +111,7 @@ export function Playground() {
     return () => window.clearInterval(timer);
   }, [playing, speed, end]);
 
-  const updateConfig = (key: keyof SimulationConfig, value: number | SchedulingPolicy | CacheMode) => setConfig((current) => ({ ...current, [key]: value }));
+  const updateConfig = (key: keyof SimulationConfig, value: number | SchedulingPolicy | CacheMode | TokenOrder) => setConfig((current) => ({ ...current, [key]: value }));
   const blockState = useMemo(() => {
     const blocks = new Map<number, { owner: string; tokens: number }>();
     for (const event of result.events) {
@@ -106,7 +132,7 @@ export function Playground() {
   return <main className="app-shell">
     <header className="topbar"><a className="brand" href="#top"><span className="brand-mark">∿</span><span>LLM Serving<br /><b>Playground</b></span></a>
       <div className="topbar-note"><span className="live-dot" /> SIMULATION MODE <i /> GPU-FREE · DETERMINISTIC</div><a className="github-link" href="https://github.com/liyingliu/llm-serving-playground" target="_blank" rel="noreferrer">GitHub ↗</a></header>
-    <section className="hero" id="top"><div><div className="eyebrow"><span>V0.2</span> KV CACHE LAB</div><h1>See the work<br /><em>behind every token.</em></h1><p>Explore how request scheduling and physical KV blocks shape latency, throughput, and memory pressure — using a deterministic simulator that runs entirely in your browser.</p></div>
+    <section className="hero" id="top"><div><div className="eyebrow"><span>V0.3</span> SERVING EXPERIMENTS</div><h1>See the work<br /><em>behind every token.</em></h1><p>Explore how scheduling, prefill chunking, and physical KV blocks shape latency, throughput, and memory pressure — using a deterministic simulator that runs entirely in your browser.</p></div>
       <div className="hero-callout"><span className="callout-icon">◉</span><div><b>No model. No GPU. No guesswork.</b><small>Every metric below is calculated from this simulation’s event trace. Times are virtual ticks, never hardware benchmarks.</small></div></div></section>
 
     <div className="workspace-grid">
@@ -115,12 +141,15 @@ export function Playground() {
         <div className="field"><label>Seeded workload generator</label><div className="generator-grid"><input aria-label="Random seed" type="number" min="0" max="4294967295" value={generation.seed} onChange={(e) => setGeneration((g) => ({ ...g, seed: Math.min(0xffff_ffff, Math.max(0, Number(e.target.value))) }))} /><input aria-label="Request count" type="number" min="1" max="100" value={generation.count} onChange={(e) => setGeneration((g) => ({ ...g, count: Math.min(100, Math.max(1, Number(e.target.value))) }))} /><input aria-label="Mean arrival spacing in ticks" type="number" min="0" step="0.5" value={generation.meanInterarrivalTicks} onChange={(e) => setGeneration((g) => ({ ...g, meanInterarrivalTicks: Math.max(0, Number(e.target.value)) }))} /></div><div className="generator-labels"><span>Seed</span><span>Requests</span><span>Mean spacing (ticks)</span></div><button className="generate-button" onClick={() => { setRequests(generateWorkload(generation)); setPresetIndex(-1); }}>Generate workload ↗</button><small>Prompt and output lengths are sampled within documented ranges.</small></div>
         <div className="field"><label htmlFor="policy">Scheduling policy</label><select id="policy" value={config.policy} onChange={(e) => updateConfig('policy', e.target.value as SchedulingPolicy)}><option value="continuous">Continuous batching</option><option value="static">Static batching</option></select><small>Continuous fills released slots at each tick boundary.</small></div>
         <div className="field-row"><div className="field"><label htmlFor="slots">Active slots</label><input id="slots" type="number" min="1" max="12" value={config.maxActiveRequests} onChange={(e) => updateConfig('maxActiveRequests', Math.max(1, Number(e.target.value)))} /></div><div className="field"><label htmlFor="budget">Token budget / tick</label><input id="budget" type="number" min="1" value={config.tokenBudgetPerTick} onChange={(e) => updateConfig('tokenBudgetPerTick', Math.max(1, Number(e.target.value)))} /></div></div>
+        <div className="field-row"><div className="field"><label htmlFor="prefill-chunk">Prefill chunk size</label><input id="prefill-chunk" type="number" min="1" value={config.prefillChunkSize ?? config.tokenBudgetPerTick} onChange={(e) => updateConfig('prefillChunkSize', Math.max(1, Number(e.target.value)))} /></div><div className="field"><label htmlFor="token-order">Token service order</label><select id="token-order" value={config.tokenOrder ?? 'fcfs'} onChange={(e) => updateConfig('tokenOrder', e.target.value as TokenOrder)}><option value="fcfs">FCFS</option><option value="round_robin">Round-robin</option></select></div></div>
+        <small className="field-help">Chunk size caps prompt work per request per tick. Round-robin rotates the first active request each tick.</small>
         <div className="field"><label htmlFor="cache-mode">KV allocation strategy</label><select id="cache-mode" value={config.cacheMode ?? 'reservation'} onChange={(e) => updateConfig('cacheMode', e.target.value as CacheMode)}><option value="paged">Paged blocks · incremental</option><option value="contiguous">Contiguous · full reservation</option><option value="reservation">Token reservation · V0.1</option></select><small>Paged growth can use non-adjacent free blocks. Contiguous reserves the full sequence.</small></div>
         {(config.cacheMode ?? 'reservation') !== 'reservation' && <div className="field-row"><div className="field"><label htmlFor="block-size">Block size</label><select id="block-size" value={config.kvBlockSize ?? 8} onChange={(e) => updateConfig('kvBlockSize', Number(e.target.value))}>{[4, 8, 16, 32].map((size) => <option key={size} value={size}>{size} tokens</option>)}</select></div><div className="field"><label htmlFor="kv">KV pool tokens</label><input id="kv" type="number" min={config.kvBlockSize ?? 8} step={config.kvBlockSize ?? 8} value={config.kvCapacityTokens} onChange={(e) => updateConfig('kvCapacityTokens', Math.max(config.kvBlockSize ?? 8, Number(e.target.value)))} /></div></div>}
         {(config.cacheMode ?? 'reservation') === 'reservation' && <div className="field"><div className="range-label"><label htmlFor="kv">KV reservation capacity</label><b>{config.kvCapacityTokens} tokens</b></div><input id="kv" type="range" min="16" max="256" step="8" value={config.kvCapacityTokens} onChange={(e) => updateConfig('kvCapacityTokens', Number(e.target.value))} /><small>Full prompt + output reservation per admitted request.</small></div>}
         <div className="control-note"><span>ⓘ</span><p>Every tick is virtual. Paged mode allocates fixed-size blocks as tokens materialize; this is not a hardware benchmark.</p></div>
         <details className="request-editor"><summary>Edit request lengths and arrivals <span>{requests.length} requests</span></summary><div className="editor-scroll"><table><thead><tr><th>ID</th><th>Arrive</th><th>Prompt</th><th>Output</th></tr></thead><tbody>{requests.map((request) => <tr key={request.id}><td>{request.id}</td>{(['arrivalTime', 'promptTokens', 'outputTokens'] as const).map((field) => <td key={field}><input aria-label={`${request.id} ${field}`} type="number" min="0" value={request[field]} onChange={(e) => updateRequest(request.id, field, Math.max(0, Number(e.target.value)))} /></td>)}</tr>)}</tbody></table></div></details>
         <div className="run-note"><span className="live-dot" /> RECOMPUTED FROM TRACE <span>●</span> SAME INPUT FOR COMPARISON</div>
+        <div className="export-actions"><button onClick={() => downloadJson('llm-serving-config.json', { config, requests })}>Export config</button><button onClick={() => downloadJson('llm-serving-trace.json', result)}>Export trace</button></div>
       </aside>
 
       <section className="main-column"><div className="metric-grid">
@@ -157,8 +186,10 @@ export function Playground() {
 
     <section className="panel comparison-panel"><div className="panel-head"><div><span className="section-kicker">04 / POLICY COMPARISON</span><h2>Same workload. Different admission rule.</h2></div><span className="compare-badge">IDENTICAL REQUESTS &amp; RESOURCES</span></div><Comparison requests={requests} config={config} /><p className="compare-caption">Static batching waits for a cohort to finish before admitting the next cohort. Continuous batching fills available slots at tick boundaries. Neither result is a hardware benchmark.</p></section>
     <CacheComparison requests={requests} config={config} />
+    <FairnessComparison requests={requests} config={config} />
+    <BudgetSweep requests={requests} config={config} />
 
-    <section className="methodology" id="methodology"><div><span className="section-kicker">METHOD</span><h2>Transparent by design.</h2></div><p>Arrival events are processed at tick boundaries, then FCFS admission is attempted, followed by prefill or decode work up to the shared token budget. Completed requests release their slot and reservation at the end of that tick. TTFT is first output emission minus arrival; output rate is emitted output tokens divided by makespan ticks.</p><div className="method-tags"><span>Deterministic</span><span>Browser-only</span><span>Trace-derived metrics</span><span>No real model execution</span></div></section>
+    <section className="methodology" id="methodology"><div><span className="section-kicker">METHOD</span><h2>Transparent by design.</h2></div><p>Arrivals and admissions are processed at tick boundaries. The configured token budget is distributed in FCFS or rotating request order; prefill chunks cap prompt work per request per tick, while decode emits one token per unit. Completed requests release their slot and KV allocation at the end of the tick. TTFT is first output emission minus arrival; output rate is emitted output tokens divided by makespan ticks.</p><div className="method-tags"><span>Deterministic</span><span>Browser-only</span><span>Trace-derived metrics</span><span>Local JSON export</span><span>No real model execution</span></div></section>
     <footer><span>LLM SERVING PLAYGROUND <b>·</b> SIMULATED SYSTEMS, CLEAR ASSUMPTIONS</span><span>Open source learning tool · MIT License</span></footer>
   </main>;
 }

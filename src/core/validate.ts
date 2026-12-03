@@ -5,7 +5,9 @@ export function validateInputs(requests: RequestSpec[], config: SimulationConfig
   if (!positive(config.maxActiveRequests)) throw new Error('maxActiveRequests must be a positive integer.');
   if (!positive(config.tokenBudgetPerTick)) throw new Error('tokenBudgetPerTick must be a positive integer.');
   if (!positive(config.kvCapacityTokens)) throw new Error('kvCapacityTokens must be a positive integer.');
-  if (config.cacheMode && !['reservation', 'paged', 'contiguous'].includes(config.cacheMode)) throw new Error('cacheMode must be reservation, paged, or contiguous.');
+  if (config.cacheMode !== undefined && !['reservation', 'paged', 'contiguous'].includes(config.cacheMode)) throw new Error('cacheMode must be reservation, paged, or contiguous.');
+  if (config.tokenOrder !== undefined && !['fcfs', 'round_robin'].includes(config.tokenOrder)) throw new Error('tokenOrder must be fcfs or round_robin.');
+  if (config.prefillChunkSize !== undefined && !positive(config.prefillChunkSize)) throw new Error('prefillChunkSize must be a positive integer when provided.');
   if (config.cacheMode === 'paged' || config.cacheMode === 'contiguous') {
     if (!positive(config.kvBlockSize ?? 0)) throw new Error('kvBlockSize must be a positive integer when using a block-based cache mode.');
     if (config.kvCapacityTokens < (config.kvBlockSize ?? 1)) throw new Error('KV capacity must hold at least one physical block.');

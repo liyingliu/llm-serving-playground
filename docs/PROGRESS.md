@@ -1,6 +1,6 @@
 # Project Progress
 
-## Current release: V0.2 — Physical KV block simulation
+## Current release: V0.3 — Serving experiments
 
 ### Completed
 - [x] Read the project context and inspect the local repository and Node/npm environment.
@@ -23,8 +23,7 @@
 
 ### Next
 - [ ] Refine the timeline visualization from user review.
-- [ ] Add exportable experiment configurations and result traces.
-- [ ] V0.3 chunked prefill, fairness experiments, sweeps, and trace/config export.
+- [ ] Consider importing an exported configuration and extending sweeps to additional parameters.
 
 ### Decisions
 - Virtual time is measured in integer simulation ticks. It is not milliseconds and is not calibrated to hardware.
@@ -36,6 +35,9 @@
 - Paged allocation can use arbitrary free physical IDs and grows incrementally. Contiguous baseline reserves the complete known maximum sequence as adjacent blocks at admission.
 - A request that cannot fit at maximum sequence length is rejected at arrival. Runtime paged exhaustion is an explicit cache OOM rejection followed by block release; no request waits forever while holding partial allocations.
 - The allocator does not model prefix sharing, preemption, host offload, per-layer cache layout, bytes per token, or real hardware performance.
+- V0.3 prefill chunks cap prompt tokens per request per tick. Round-robin rotates the first active request each tick and does not preempt or alter admission.
+- The TTFT Jain fairness index is computed over `1 / (TTFT + 1)` among requests that emitted at least one token; it measures first-token latency balance only, not universal or long-term fairness.
+- The interactive parameter sweep re-runs token budgets from 1 through 8. JSON export is generated locally in the browser and contains either reproducible inputs or the complete event trace.
 - The illustrative six-request continuous-batching expectation of 12 ticks conflicts with FCFS slot scheduling: a work-conserving non-preemptive continuous batch completes at tick 13. The 12-tick figure is the aggregate-work lower bound, not an attainable result under the stated scheduling semantics. V0.1 tests the FCFS result and makes this distinction explicit.
 
 ### V0.2 completed locally
@@ -44,8 +46,18 @@
 - [x] Cache-strategy comparison plus event-derived peak block/token utilization and internal-fragmentation metrics.
 - [x] Correctness tests cover allocation, occupancy, release, runtime memory pressure, and paged versus contiguous behavior.
 
-### Not in V0.2
-- Prefix sharing, preemption, chunked prefill, byte-accurate model KV sizing, real engine integration, GPU kernels, or hardware benchmark claims.
+### V0.2 scope exclusions carried forward
+- Prefix sharing, preemption, byte-accurate model KV sizing, real engine integration, GPU kernels, or hardware benchmark claims.
+
+### V0.3 completed locally
+- [x] Configurable per-request prefill chunk caps with exact `chunkTokens` events.
+- [x] FCFS versus rotating round-robin token service order and TTFT Jain/spread metrics derived from request first-token timestamps.
+- [x] Same-workload fairness comparison and token-budget sweep (1–8) using the deterministic simulation core.
+- [x] Browser downloads for portable config/request JSON and full simulation/event-trace JSON.
+- [x] Correctness tests cover chunk limits, shared tick work, rotation behavior, and fairness metric outputs.
+
+### Not in V0.3
+- Config import, multi-parameter sweep design, prefill/decode priority scheduling, preemption, prefix caching, and hardware benchmarks.
 
 ## Environment snapshot
 - Node.js: v26.3.0
