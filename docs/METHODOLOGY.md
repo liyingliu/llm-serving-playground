@@ -1,14 +1,14 @@
-# V0.1 Simulation Methodology
+# V0.2 Simulation Methodology
 
 ## Time and event ordering
 
 Time is an integer simulation tick. A tick is an abstract scheduler iteration and has no conversion to milliseconds. The deterministic loop orders work as follows:
 
 1. Make every request with `arrivalTime <= t` visible in the FCFS waiting queue.
-2. Reject requests whose full prompt-plus-output reservation exceeds total capacity.
+2. Reject requests whose maximum sequence exceeds total token or physical-block capacity.
 3. Admit requests under the active-slot and reserved-capacity limits.
 4. Spend at most `tokenBudgetPerTick` units of work in stable FCFS request order. Prefill consumes prompt tokens; decode emits one output token per unit.
-5. Record completion at the end boundary `t + 1`; release the slot and reservation there.
+5. Record completion at the end boundary `t + 1`; release the slot and memory there.
 6. Advance to the next tick. If the system is idle, jump to the next arrival without creating empty events.
 
 A prompt completed during a tick can decode starting in the next tick. Arrivals during active work become eligible at the next scheduling boundary. Request IDs break ties for simultaneous arrivals.
@@ -19,7 +19,7 @@ A prompt completed during a tick can decode starting in the next tick. Arrivals 
 
 **Continuous batches** can fill free slots at every tick boundary. Running requests keep their slots until completion; V0.1 does not preempt a request or transfer partial request work between slots. An FCFS request blocked by current KV reservations remains waiting until enough capacity is released.
 
-These definitions are intentionally simpler than vLLM and SGLang schedulers. In particular, V0.1 does not model model-forward latency, chunked prefill, engine queue priorities, physical KV blocks, asynchronous execution, or preemption.
+These definitions are intentionally simpler than vLLM and SGLang schedulers. The model does not include model-forward latency, chunked prefill, engine queue priorities, asynchronous execution, or preemption.
 
 ## Workload generation
 
@@ -29,7 +29,19 @@ The browser workload generator uses xorshift32 with an unsigned 32-bit seed. Pro
 
 The token budget counts prompt tokens processed plus output tokens emitted during a tick. Work is allocated in stable FCFS order. Therefore a large prompt can consume the whole budget before later active requests receive work in that tick; this intentionally simple policy is visible and testable.
 
-On admission, a request reserves `promptTokens + outputTokens` capacity for its entire active lifetime. A request with a reservation larger than total capacity is rejected at arrival. Reservations are released at completion. This is a conservative admission oracle because final output length is known in advance; it avoids mid-decode allocation failure but may reduce concurrency compared with incremental physical block allocation.
+### V0.1 reservation mode
+
+On admission, a request reserves `promptTokens + outputTokens` token capacity for its entire active lifetime. This preserves the original V0.1 model for comparison.
+
+### V0.2 physical block modes
+
+The pool contains `floor(kvCapacityTokens / kvBlockSize)` physical blocks. Any remaining tokens smaller than one full block are unusable. Each request owns an ordered logical block table containing physical block IDs. Allocation, occupancy changes, cache OOM, and release are emitted as simulation events and drive the replay visualization.
+
+**Paged mode** allocates one block on admission, then appends any free physical block when newly materialized tokens cross the current table capacity. Physical IDs need not be adjacent. Prompt tokens enter the cache as prefill work completes; generated tokens enter when emitted. If the full target sequence exceeds the pool, it is rejected at arrival. If competing allocations exhaust the pool at runtime, the request emits `cache_oom`, is rejected, and releases its blocks so other requests can proceed.
+
+**Contiguous mode** is a baseline that reserves `ceil((promptTokens + outputTokens) / kvBlockSize)` adjacent blocks on admission. It therefore uses the known target length as an admission reservation. If the maximum sequence can fit the pool but no suitable adjacent run is currently free, the request waits; the simulator retries after active work releases memory.
+
+Internal fragmentation is unused capacity in allocated blocks with materialized tokens, measured as the tail slack in the request's final partially occupied block. Fully empty blocks in the contiguous reservation are tracked as allocated capacity, not internal fragmentation. Prefix sharing, reference counts, preemption, host offload, per-layer layouts, and byte-accurate sizing are not modeled.
 
 ## Metric definitions
 
@@ -38,8 +50,11 @@ On admission, a request reserves `promptTokens + outputTokens` capacity for its 
 - **End-to-end latency:** `completedAt - arrivalTime`.
 - **Output rate:** total emitted output tokens divided by the final completion tick (run makespan). This is a run-level average, not a steady-state rate.
 - **Slot utilization:** sum of occupied request-slot ticks divided by `maxActiveRequests * makespan`. It is not device utilization or useful-token efficiency.
+- **Peak KV block utilization:** peak allocated physical blocks divided by total pool blocks.
+- **Peak KV token utilization:** peak materialized tokens divided by usable pool token capacity.
+- **Peak internal fragmentation:** maximum tail slack in partially occupied allocated blocks during the trace.
 - Rejected and incomplete requests do not contribute to completed-request latency means.
 
 ## Known trade-offs and next work
 
-The shared budget is assigned in stable request order rather than with a separate prefill/decode priority policy. The reservation model knows the target output length and is not a physical cache simulation. V0.2 will introduce fixed-size blocks, per-request block tables, and allocation/release events; policy comparisons must continue to share identical workloads and limits.
+The shared budget is assigned in stable request order rather than with a separate prefill/decode priority policy. Block sizes are abstract token counts and do not imply a model's real bytes per token. All latency and throughput results are in virtual ticks; this simulator does not run a model or claim hardware performance. Policy and cache comparisons use identical explicit workloads and resource limits.

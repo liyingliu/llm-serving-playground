@@ -21,6 +21,10 @@ export function summarize(result: SimulationResult): SimulationMetrics {
     meanTtft: mean(ttfts), meanTpot: mean(tpot), meanEndToEndLatency: mean(latencies),
     outputTokensPerTick: result.makespan ? outputCount / result.makespan : 0,
     slotUtilization: slotUtilization(result.requests, result.config.maxActiveRequests, result.makespan),
+    peakKvBlockUtilization: result.cache?.totalBlocks ? result.cache.peakAllocatedBlocks / result.cache.totalBlocks : null,
+    peakKvTokenUtilization: result.cache?.usableCapacityTokens ? result.cache.peakTokenOccupancy / result.cache.usableCapacityTokens : null,
+    peakInternalFragmentationTokens: result.cache?.peakInternalFragmentationTokens ?? null,
+    cacheAllocationFailures: result.cache?.allocationFailures ?? 0,
   };
 }
 
@@ -28,7 +32,7 @@ export function slotUtilization(requests: RequestResult[], slots: number, makesp
   if (!slots || !makespan) return 0;
   const occupiedSlotTicks = requests.reduce((sum, r) => {
     if (r.admittedAt === undefined) return sum;
-    return sum + Math.max(0, (r.completedAt ?? makespan) - r.admittedAt);
+    return sum + Math.max(0, ((r.completedAt ?? r.rejectedAt) ?? makespan) - r.admittedAt);
   }, 0);
   return occupiedSlotTicks / (slots * makespan);
 }

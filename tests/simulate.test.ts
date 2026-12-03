@@ -8,6 +8,36 @@ const base: Omit<SimulationConfig, 'policy'> = { maxActiveRequests: 3, tokenBudg
 const decodeOnly = [4, 10, 6, 3, 7, 5].map((outputTokens, i): RequestSpec => ({ id: `r${i + 1}`, arrivalTime: 0, promptTokens: 0, outputTokens }));
 
 describe('deterministic scheduling core', () => {
+  it('allocates paged KV blocks incrementally and records occupancy and release events', () => {
+    const result = simulate([{ id: 'p', arrivalTime: 0, promptTokens: 5, outputTokens: 2 }], { ...base, policy: 'continuous', kvCapacityTokens: 16, kvBlockSize: 4, cacheMode: 'paged', tokenBudgetPerTick: 2 });
+    expect(result.requests[0].state).toBe('completed');
+    expect(result.requests[0].blockTable).toHaveLength(2);
+    expect(result.events.filter((event) => event.type === 'block_allocated')).toHaveLength(2);
+    expect(result.events.filter((event) => event.type === 'block_released')).toHaveLength(2);
+    expect(result.cache?.peakTokenOccupancy).toBe(7);
+    expect(result.cache?.peakAllocatedBlocks).toBe(2);
+  });
+
+  it('rejects on cache exhaustion and releases partial allocation without deadlock', () => {
+    const result = simulate([{ id: 'oom-a', arrivalTime: 0, promptTokens: 4, outputTokens: 4 }, { id: 'oom-b', arrivalTime: 0, promptTokens: 4, outputTokens: 4 }], { ...base, policy: 'continuous', maxActiveRequests: 2, kvCapacityTokens: 8, kvBlockSize: 4, cacheMode: 'paged', tokenBudgetPerTick: 20 });
+    expect(result.requests.some((request) => request.state === 'rejected')).toBe(true);
+    expect(result.requests[0].promptProcessed).toBe(4);
+    expect(result.totalPromptTokens).toBe(8);
+    expect(result.events.some((event) => event.type === 'cache_oom')).toBe(true);
+    expect(result.events.filter((event) => event.type === 'block_released').length).toBeGreaterThanOrEqual(2);
+    expect(result.events.every((event, index) => index === 0 || event.time >= result.events[index - 1].time)).toBe(true);
+  });
+
+  it('models contiguous full-sequence reservation separately from paged growth', () => {
+    const workload = [{ id: 'c', arrivalTime: 0, promptTokens: 3, outputTokens: 5 }];
+    const config = { ...base, policy: 'continuous' as const, kvCapacityTokens: 16, kvBlockSize: 4 };
+    const paged = simulate(workload, { ...config, cacheMode: 'paged' });
+    const contiguous = simulate(workload, { ...config, cacheMode: 'contiguous' });
+    expect(paged.events.find((event) => event.type === 'admitted')?.details?.blockCount).toBe(1);
+    expect(contiguous.events.find((event) => event.type === 'admitted')?.details?.blockCount).toBe(2);
+    expect(paged.cache?.peakInternalFragmentationTokens).toBeGreaterThanOrEqual(0);
+  });
+
   it('matches the hand-calculated static and work-conserving continuous makespans', () => {
     expect(simulate(decodeOnly, { ...base, policy: 'static' }).makespan).toBe(17);
     expect(simulate(decodeOnly, { ...base, policy: 'continuous' }).makespan).toBe(13);

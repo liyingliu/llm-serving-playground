@@ -1,6 +1,7 @@
 export type SchedulingPolicy = 'static' | 'continuous';
+export type CacheMode = 'reservation' | 'paged' | 'contiguous';
 export type RequestState = 'waiting' | 'prefill' | 'decode' | 'completed' | 'rejected';
-export type EventType = 'arrived' | 'admitted' | 'prefill_progress' | 'token_emitted' | 'completed' | 'rejected' | 'deferred';
+export type EventType = 'arrived' | 'admitted' | 'prefill_progress' | 'token_emitted' | 'completed' | 'rejected' | 'deferred' | 'block_allocated' | 'block_occupancy' | 'block_released' | 'cache_oom';
 
 export interface RequestSpec {
   id: string;
@@ -14,6 +15,8 @@ export interface SimulationConfig {
   maxActiveRequests: number;
   tokenBudgetPerTick: number;
   kvCapacityTokens: number;
+  cacheMode?: CacheMode;
+  kvBlockSize?: number;
   maxTicks?: number;
 }
 
@@ -31,10 +34,23 @@ export interface RequestResult {
   admittedAt?: number;
   firstTokenAt?: number;
   completedAt?: number;
+  rejectedAt?: number;
   emittedTokens: number;
   promptProcessed: number;
   reservedKvTokens: number;
+  blockTable?: number[];
   rejectionReason?: string;
+}
+
+export interface CacheSummary {
+  mode: CacheMode;
+  blockSize: number;
+  totalBlocks: number;
+  usableCapacityTokens: number;
+  peakAllocatedBlocks: number;
+  peakTokenOccupancy: number;
+  peakInternalFragmentationTokens: number;
+  allocationFailures: number;
 }
 
 export interface SimulationResult {
@@ -44,6 +60,7 @@ export interface SimulationResult {
   makespan: number;
   totalPromptTokens: number;
   totalOutputTokens: number;
+  cache?: CacheSummary;
 }
 
 export interface SimulationMetrics {
@@ -57,4 +74,8 @@ export interface SimulationMetrics {
   meanEndToEndLatency: number | null;
   outputTokensPerTick: number;
   slotUtilization: number;
+  peakKvBlockUtilization: number | null;
+  peakKvTokenUtilization: number | null;
+  peakInternalFragmentationTokens: number | null;
+  cacheAllocationFailures: number;
 }
